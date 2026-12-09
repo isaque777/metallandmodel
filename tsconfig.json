@@ -1,17 +1,23 @@
 {
+  // Used by the IDE, ESLint and ts-jest. The npm package is built by ng-packagr with tsconfig.lib.json.
   "compilerOptions": {
     "target": "ES2020",
-    "module": "ESNext",                   // Changed from "Node16" to "ESNext"
-    "moduleResolution": "Node",           // Changed from "Node16" to "Node"
-    "outDir": "./dist",
-    "rootDir": "./src",
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "lib": ["ES2022", "dom"],
+    "types": ["jest"],
+    "baseUrl": "./",
+    "paths": {
+      "@isaque777/metallandmodel": ["./src/index.ts"]
+    },
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
-    "skipLibCheck": false,
-    "declaration": true,
-    "emitDeclarationOnly": false
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "noEmit": true
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "site/src/**/*"],
   "exclude": ["node_modules", "dist"]
 }

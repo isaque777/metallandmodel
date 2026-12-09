@@ -4,7 +4,7 @@ export default {
   testEnvironment: 'node',
   
   // Where to find tests
-  roots: ['<rootDir>/src'],
+  roots: ['<rootDir>/src', '<rootDir>/site/src'],
   
   // Test file patterns
   testMatch: [

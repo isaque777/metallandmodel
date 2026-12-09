@@ -34,3 +34,4 @@ export * from './app/models/typeFile';
 export * from './app/models/user';
 export * from './app/models/userFile';
 export * from './app/models/wrapper';
+export * from './app/models/tenantSettings';

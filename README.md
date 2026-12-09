@@ -1,104 +1,115 @@
 # @isaque777/metallandmodel
 
-A collection of reusable TypeScript model classes and interfaces for use in Angular and TypeScript projects.  
-This module provides strongly-typed representations for common entities such as users, addresses, albums, bands, real estate, and more.  
-It is designed to help you standardize and accelerate model development in your applications.
+Shared code of the Metal Land apps, built with ng-packagr (Angular Package Format, Ivy partial compilation, works with Angular 15+):
+
+| Entry point | Content |
+| --- | --- |
+| `@isaque777/metallandmodel` | TypeScript models (User, Band, Album, Memo, TenantSettings, Pagination...) |
+| `@isaque777/metallandmodel/site` | Standalone Angular components, pages, services and styles of the public sites (cavenoire, isaque, ritchynails, sabbatariam, goodfightrecords) |
 
 ---
 
-### **1. Test Locally**
+### **Public site in 3 steps**
 
-#### **Prerequisites (recommended)**
+The look of every public site lives here; each app only keeps a `site.config.ts` (and, optionally, an offline biography).
+Title, colors, menu, social links, logo, header picture, main picture and motto come from
+**Dashboard > Tenant > Preferences**, and the biography from **Dashboard > Tenant > About us** (PT / EN / FR tabs);
+the config values are fallbacks.
 
-Before testing locally, make sure:
+```typescript
+// site.config.ts
+export const SITE: SiteConfig = {
+  apiBaseUrl: environment.apiBaseUrl,
+  tenantCode: 'CAV',            // X-TenantCode3Digts
+  siteName: 'Cave Noire',
+  kind: 'artist',               // 'label' => roster page + releases grouped/filterable by artist
+  bandIds: [3531],
+  navigation: [{ label: 'nav.news', url: '/news' }, { label: 'nav.bio', url: '/bio' } /* ... */],
+  motto: { en: 'When punk blends with metal.', pt: 'Quando o punk se mistura ao metal.', fr: 'Quand le punk se mêle au métal.' },
+  shopGroups: [/* Merch page */],
+  linkGroups: [/* Links page */],
+};
 
-- `package.json` is correct (`name`, `version`, `main` / `exports`, `types`)
-- You run your build step, for example:
+// app.module.ts
+@NgModule({
+  declarations: [AppComponent], // template: '<ml-site-shell></ml-site-shell>'
+  imports: [
+    BrowserModule,
+    HttpClientModule,
+    SiteShellComponent,
+    RouterModule.forRoot([...metallandSiteRoutes(), { path: '**', redirectTo: 'home' }]),
+  ],
+  providers: [provideMetallandSite(SITE)],
+  bootstrap: [AppComponent],
+})
+export class AppModule {}
+```
+
+Routes provided by `metallandSiteRoutes()`: `/home`, `/news` (paginated, searchable), `/news/:id`, `/memo/:id/view` (legacy links),
+`/bio` (tenant About us), `/disco`, `/discography-details/:id`, `/lineup`, `/link`, `/shop`, `/contact`.
+Pass `{ lineup: false }` (etc.) to drop a page.
+
+**Languages (EN / PT / FR).** The top bar has a language switch. The first visit uses the browser language when the
+site offers it, otherwise `SiteConfig.language` (default `en`); the visitor choice is kept in localStorage
+(`ml-site-language`). Switching re-requests news, articles and releases in that language and updates every text
+without reloading. Use `languages: ['pt']` to offer fewer languages (one language hides the switch).
+
+Texts in the config (`label`, `title`, `motto`, `shopIntro`) are a `LocalizedText`:
+a library key (`'nav.news'`, `'shop.physical'`, see `SITE_MESSAGES`), a plain string, or `{ en, pt, fr }`.
+Override or add keys with `messages: { pt: { 'nav.shop': 'Lojinha' } }`. In templates use the pipes
+`{{ 'nav.news' | mlT }}`, `{{ value | mlText }}` and `{{ date | mlDate }}`.
+
+**Biography with an offline fallback.** `ml-about-page` shows the tenant About us text; whatever is projected into it
+is shown only while the tenant has no text. Register your own `bio` route and drop the default one:
+
+```typescript
+// bio.component.ts — template:
+// <ml-about-page><article class="ml-panel ml-prose"><p>...</p></article></ml-about-page>
+RouterModule.forRoot([...metallandSiteRoutes({ about: false }), { path: 'bio', component: BioComponent }, { path: '**', redirectTo: 'home' }])
+```
+
+Other site specific pages use the same frame and classes:
+
+```html
+<ml-site-page title="nav.bio" [eyebrow]="{ en: 'The band', pt: 'A banda', fr: 'Le groupe' }">
+  <article class="ml-panel ml-prose">...</article>
+</ml-site-page>
+```
+
+The apps need the Font Awesome **CSS** (not the JS, which replaces `<i>` tags with SVG) and the Inter/Oswald Google fonts in `index.html`.
+
+---
+
+### **1. Build and test locally**
+
+```bash
+npm ci
+npm test          # jest (models + site utilities)
+npm run build     # ng-packagr => ./dist  (the publishable package)
+```
+
+`./dist` is the package: link that folder, not the project root.
 
 ```bash
 npm run build
-npm test
+cd dist && npm link                       # once
+cd <consuming app> && npm link @isaque777/metallandmodel
 ```
 
-- You do not rely on unpublished files. Use the `files` field in `package.json` or verify your `.npmignore`.
-
-#### **Use npm link (fastest for development)**
-
-Best for active development when you want fast feedback while testing changes in another app.
-
-In your component library:
-
-```bash
-npm link          # Creates a global symlink to your package
-```
-
-In your consuming app:
-
-```bash
-npm link @isaque777/metallandmodel
-```
-
-✅ Pros
-
-- Instant feedback while developing locally
-- No need to publish a new version for every change
-- Useful for validating integration in a real app before publishing
-
-> **Note:**  
-> If you make changes to your package and they don't appear in your consuming project, try the following steps:
-> - Rebuild your package (e.g., `npm run build` if using TypeScript).
-> - In your package folder, run `npm link` again.
-> - In your consuming project, run `npm link @isaque777/metallandmodel` again.
-> - Restart your dev server in the consuming project.
-> 
-> Sometimes, you may also need to clear the `node_modules` cache or delete `node_modules` and reinstall dependencies in the consuming project.
-
-```typescript
-// In your Angular 19 app
-import { Address, User, Band } from "@isaque777/metallandmodel";
-
-@Component({
-  selector: "app-my-component",
-  template: `<div>{{ user?.name }}</div>`,
-})
-export class MyComponent {
-  user = new User();
-  address = new Address();
-  band: Band;
-
-  constructor() {
-    // Use your models here
-    this.user.name = "John Doe";
-    this.address.id = 1;
-  }
-}
-```
+Or, without a global link, copy `dist` into the app: `node_modules/@isaque777/metallandmodel`.
+Use `npm run watch` to rebuild on every change.
 
 ---
 
 ### **2. Publish to npm**
 
-#### **Create an npm account**
-
-1. Sign up at [npmjs.com/signup](https://www.npmjs.com/signup).
-2. Verify your email.
-
-#### **Log in via CLI**
-
 ```bash
-npm login         # Follow prompts for username/password/email
+npm login
+npm version minor --no-git-tag-version   # or patch / major
+npm run publish:dist                     # builds and publishes ./dist (--access public)
 ```
 
-#### **Publish**
-
-```bash
-npm publish      # Publishes to npm (publicly, if package is free)
-```
-
-- For a **scoped package** (e.g., `@username/my-package`):
-  ```bash
-  npm publish --access public  # Required for free scoped packages
-  ```
+A plain `npm publish` in the project root is blocked on purpose (it would publish the sources).
 
 ---
 
@@ -112,7 +123,7 @@ npm publish      # Publishes to npm (publicly, if package is free)
    ```
 2. Republish:
    ```bash
-   npm publish
+   npm run publish:dist
    ```
 
 Version update types:
@@ -136,7 +147,7 @@ Version update types:
 ```bash
 # After changes:
 npm version patch
-npm publish
+npm run publish:dist
 ```
 
 ---

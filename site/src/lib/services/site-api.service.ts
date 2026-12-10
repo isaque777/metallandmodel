@@ -15,7 +15,18 @@ export interface SiteTenantInfo {
   memo?: string | null;
   memoEn?: string | null;
   memoFr?: string | null;
+  /** Files uploaded in Dashboard > Tenant > Files (logo, icon, banner...). */
+  tenantFile?: SiteTenantFile[] | null;
 }
+
+export interface SiteTenantFile {
+  id?: number;
+  file?: { id?: number | null } | null;
+  type?: { code?: string | null; description?: string | null } | null;
+}
+
+/** Tenant file types used as the browser icon and the footer icon, in order of preference. */
+export const TENANT_ICON_FILE_TYPES = ['favicon', 'icon', 'logo'];
 
 export interface SidebarAdItem {
   id?: number;
@@ -118,18 +129,45 @@ export class SiteApiService {
   // ------------------------------------------------------------------ image URLs
 
   fileWidth(fileId: number | string, width: number): string {
-    return `${this.base}/file/${fileId}/resizeWidth?scaledWidth=${width}`;
+    return this.withLanguage(`${this.base}/file/${fileId}/resizeWidth?scaledWidth=${width}`);
   }
 
   fileHeight(fileId: number | string, height: number): string {
-    return `${this.base}/file/${fileId}/resizeHeight?scaledHeight=${height}`;
+    return this.withLanguage(`${this.base}/file/${fileId}/resizeHeight?scaledHeight=${height}`);
   }
 
   memoImage(memo: { id: number; imageId?: number | null }, height: number): string {
     if (memo.imageId) {
       return this.fileHeight(memo.imageId, height);
     }
-    return `${this.base}/file/resizeHeight?scaledHeight=${height}&memo=${memo.id}&memoFactory=false`;
+    return this.withLanguage(`${this.base}/file/resizeHeight?scaledHeight=${height}&memo=${memo.id}&memoFactory=false`);
+  }
+
+  /** Picture of the tenant (Dashboard > Tenant > Files) used as the browser icon and the footer icon. */
+  tenantIcon(tenant: SiteTenantInfo | null | undefined, height = 192): string | null {
+    const files = (tenant?.tenantFile || []).filter((item) => !!item?.file?.id);
+    for (const wanted of TENANT_ICON_FILE_TYPES) {
+      const match = files.find((item) => (item.type?.code || '').trim().toLowerCase() === wanted);
+      if (match?.file?.id) {
+        return this.fileHeight(match.file.id, height);
+      }
+    }
+    return null;
+  }
+
+  /** Images served by the API (any URL on `apiBaseUrl`) always carry the visitor language. */
+  withLanguage(url: string): string;
+  withLanguage(url: string | null | undefined): string | null;
+  withLanguage(url: string | null | undefined): string | null {
+    if (!url) {
+      return null;
+    }
+    if (!url.startsWith(this.base) || /[?&]language=/.test(url)) {
+      return url;
+    }
+    const [path, hash] = url.split('#');
+    const joined = `${path}${path.includes('?') ? '&' : '?'}language=${encodeURIComponent(this.i18n.language)}`;
+    return hash !== undefined ? `${joined}#${hash}` : joined;
   }
 
   albumCover(album: Album | null | undefined, width: number): string | null {
@@ -143,5 +181,10 @@ export class SiteApiService {
       return null;
     }
     return url.replace('{apiBaseUrl}', this.base).replace('{tenantPath}', '').replace('{dashboardUrl}', '');
+  }
+
+  /** Same as `resolveUrl`, for pictures (adds the visitor language to API images). */
+  resolveImageUrl(url: string | null | undefined): string | null {
+    return this.withLanguage(this.resolveUrl(url));
   }
 }

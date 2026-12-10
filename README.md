@@ -1,11 +1,11 @@
 # @isaque777/metallandmodel
 
-Shared code of the Metal Land apps, built with ng-packagr (Angular Package Format, Ivy partial compilation, works with Angular 15+):
+Shared code of the Metal Land apps, built with ng-packagr (Angular Package Format, Ivy partial compilation, requires Angular 22+):
 
 | Entry point | Content |
 | --- | --- |
 | `@isaque777/metallandmodel` | TypeScript models (User, Band, Album, Memo, TenantSettings, Pagination...) |
-| `@isaque777/metallandmodel/site` | Standalone Angular components, pages, services and styles of the public sites (cavenoire, isaque, ritchynails, sabbatariam, goodfightrecords) |
+| `@isaque777/metallandmodel/site` | Standalone Angular components, pages, services and styles of the public sites (cavenoire, isaque, krig, ritchynails, sabbatariam, goodfightrecords, artistic) |
 
 ---
 
@@ -30,20 +30,35 @@ export const SITE: SiteConfig = {
   linkGroups: [/* Links page */],
 };
 
-// app.module.ts
-@NgModule({
-  declarations: [AppComponent], // template: '<ml-site-shell></ml-site-shell>'
-  imports: [
-    BrowserModule,
-    HttpClientModule,
-    SiteShellComponent,
-    RouterModule.forRoot([...metallandSiteRoutes(), { path: '**', redirectTo: 'home' }]),
+// app.config.ts (AppComponent: imports [SiteShellComponent], template '<ml-site-shell></ml-site-shell>')
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideHttpClient(withFetch()),
+    provideRouter([...metallandSiteRoutes(), { path: '**', redirectTo: 'home' }]),
+    provideMetallandSite(SITE),
   ],
-  providers: [provideMetallandSite(SITE)],
-  bootstrap: [AppComponent],
-})
-export class AppModule {}
+};
+// main.ts
+bootstrapApplication(AppComponent, appConfig);
 ```
+
+The `artistic` app builds this config at runtime instead: it looks the tenant up with
+`GET /public/tenant/findByUrl?url=<page origin>` (Dashboard > Tenant > URL) and its bands with
+`GET /public/tenant/{code}/bandIds`, so one deployment serves any artist.
+
+**Colors.** Dashboard > Tenant > Preferences > Colors (`darkTheme` for dark sites, `lightTheme` for light ones) feeds the
+CSS variables: `primary-color` / `primary-color-hover` (accent), `background-color` (page), `header-background-color`
+(top bar, banner, footer), `card-background-color`, `card-title-color`, `card-text-color`, `card-border-color` (cards and
+link tiles), `title-color`, `text-color`, `text-color-for-labels`. Older keys (`offwhite`, `soft-color`, `surface-color`,
+`black`) are still read as fallbacks.
+
+**Icons.** The browser icon and the footer picture are the tenant file of type `favicon`, `icon` or `logo`
+(Dashboard > Tenant > Files, first match in that order). Without one they fall back to `SiteConfig.faviconUrl`
+(default: the page's own `<link rel="icon">`) and `SiteConfig.footerLogoUrl`, then `logoUrl`.
+
+**Images** requested from the API always carry `language=<visitor language>` (`SiteApiService.withLanguage`,
+`resolveImageUrl`); they are re-requested when the visitor switches language.
 
 Routes provided by `metallandSiteRoutes()`: `/home`, `/news` (paginated, searchable), `/news/:id`, `/memo/:id/view` (legacy links),
 `/bio` (tenant About us), `/disco`, `/discography-details/:id`, `/lineup`, `/link`, `/shop`, `/contact`.
@@ -65,7 +80,7 @@ is shown only while the tenant has no text. Register your own `bio` route and dr
 ```typescript
 // bio.component.ts — template:
 // <ml-about-page><article class="ml-panel ml-prose"><p>...</p></article></ml-about-page>
-RouterModule.forRoot([...metallandSiteRoutes({ about: false }), { path: 'bio', component: BioComponent }, { path: '**', redirectTo: 'home' }])
+provideRouter([...metallandSiteRoutes({ about: false }), { path: 'bio', component: BioComponent }, { path: '**', redirectTo: 'home' }])
 ```
 
 Other site specific pages use the same frame and classes:

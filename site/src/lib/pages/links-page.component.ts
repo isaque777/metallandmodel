@@ -63,7 +63,7 @@ export class LinksPageComponent implements OnInit {
           map((items) => {
             const list = (Array.isArray(items) ? items : []).filter((item) => !!item?.url);
             const item = list.length ? list[Math.floor(Math.random() * list.length)] : null;
-            const src = item ? (item.imageId ? this.api.fileHeight(item.imageId, AD_HEIGHT) : item.imageUrl || '') : '';
+            const src = item ? (item.imageId ? this.api.fileHeight(item.imageId, AD_HEIGHT) : this.api.resolveImageUrl(item.imageUrl) || '') : '';
             return item && src ? { ...item, src } : null;
           }),
           catchError(() => of(null)),

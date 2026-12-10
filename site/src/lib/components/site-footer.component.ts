@@ -1,10 +1,10 @@
 import { AsyncPipe, NgFor, NgIf } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ResolvedSiteConfig, SITE_CONFIG } from '../config';
 import { TranslatePipe } from '../pipes/i18n.pipes';
-import { SiteSettingsService } from '../services/site-settings.service';
+import { SiteSettingsService, SiteState } from '../services/site-settings.service';
 import { NavLinkComponent } from './nav-link.component';
 import { SocialLinksComponent } from './social-links.component';
 
@@ -17,7 +17,14 @@ import { SocialLinksComponent } from './social-links.component';
     <footer class="ml-footer" *ngIf="settings.state$ | async as state">
       <div class="ml-container ml-footer__grid">
         <div class="ml-footer__brand">
-          <img *ngIf="state.logoUrl; else footerName" [src]="state.logoUrl" [alt]="state.name" loading="lazy" />
+          <img
+            *ngIf="footerImage(state) as src; else footerName"
+            class="ml-footer__icon"
+            [src]="src"
+            [alt]="state.name"
+            loading="lazy"
+            (error)="onImageError(src)"
+          />
           <ng-template #footerName><div class="ml-footer__name">{{ state.name }}</div></ng-template>
           <p class="ml-footer__motto" *ngIf="state.motto">{{ state.motto }}</p>
           <ml-social-links [links]="state.social"></ml-social-links>
@@ -50,7 +57,7 @@ import { SocialLinksComponent } from './social-links.component';
             }}</a>
             <ng-template #ownerText>{{ config.copyrightOwner || state.name }}</ng-template>. {{ 'footer.rights' | mlT }}</span
           >
-          <span>{{ 'footer.poweredBy' | mlT }} <a href="https://metalland.fi8.xyz/" target="_blank" rel="noopener">Metal Land</a></span>
+          <span>{{ 'footer.poweredBy' | mlT }} <a [href]="poweredByUrl" target="_blank" rel="noopener">Swishy</a></span>
         </div>
       </div>
     </footer>
@@ -58,6 +65,23 @@ import { SocialLinksComponent } from './social-links.component';
 })
 export class SiteFooterComponent {
   readonly year = new Date().getFullYear();
+  readonly poweredByUrl = 'https://swishy.fi8.xyz/';
+  private readonly failed = new Set<string>();
 
-  constructor(readonly settings: SiteSettingsService, @Inject(SITE_CONFIG) readonly config: ResolvedSiteConfig) {}
+  constructor(
+    readonly settings: SiteSettingsService,
+    @Inject(SITE_CONFIG) readonly config: ResolvedSiteConfig,
+    private readonly cdr: ChangeDetectorRef,
+  ) {}
+
+  /** Tenant icon, then the app footer picture, then the logo; a picture that fails to load falls back to the next one. */
+  footerImage(state: SiteState): string | null {
+    const candidates = [state.footerLogoUrl, this.config.footerLogoUrl, state.logoUrl, this.config.logoUrl];
+    return candidates.find((url): url is string => !!url && !this.failed.has(url)) || null;
+  }
+
+  onImageError(src: string): void {
+    this.failed.add(src);
+    this.cdr.markForCheck();
+  }
 }

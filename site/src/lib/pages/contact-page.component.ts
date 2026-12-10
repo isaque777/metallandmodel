@@ -1,4 +1,4 @@
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
+import { AsyncPipe, NgIf } from '@angular/common';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { SitePageComponent } from '../components/site-page.component';
@@ -10,7 +10,7 @@ import { SiteSettingsService } from '../services/site-settings.service';
 @Component({
   selector: 'ml-contact-page',
   standalone: true,
-  imports: [AsyncPipe, NgFor, NgIf, SitePageComponent, SocialLinksComponent, TranslatePipe],
+  imports: [AsyncPipe, NgIf, SitePageComponent, SocialLinksComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ml-site-page title="nav.contact" eyebrow="footer.contact" intro="contact.intro">

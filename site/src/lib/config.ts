@@ -85,6 +85,10 @@ export interface SiteConfig {
   email?: string;
   /** Fallback images (used when the tenant did not upload them in the dashboard). */
   logoUrl?: string;
+  /** Browser icon used when the tenant has no icon/logo file (Dashboard > Tenant > Files). Default: the page's own favicon. */
+  faviconUrl?: string;
+  /** Footer picture used when the tenant has no icon/logo file. Default: `logoUrl`. */
+  footerLogoUrl?: string;
   headerImageUrl?: string;
   heroImageUrl?: string;
   motto?: LocalizedText;

@@ -2,12 +2,12 @@ import { DOCUMENT } from '@angular/common';
 import { Inject, Injectable } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { TenantMenuItem, TenantSettings, TenantThemeColors } from '@isaque777/metallandmodel';
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, Observable, forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, skip } from 'rxjs/operators';
 
 import { ResolvedSiteConfig, SITE_CONFIG, SiteNavItem, SiteThemeDefaults } from '../config';
 import { hexToRgbTriplet, isExternalUrl, localized, socialIconFor } from '../util/text';
-import { SiteApiService } from './site-api.service';
+import { SiteApiService, SiteTenantInfo } from './site-api.service';
 import { SiteI18nService } from './site-i18n.service';
 
 export interface SiteSocialLink {
@@ -22,6 +22,10 @@ export interface SiteState {
   name: string;
   motto: string;
   logoUrl: string | null;
+  /** Browser icon (tenant icon file, then the app fallback). */
+  iconUrl: string | null;
+  /** Picture shown in the footer (tenant icon file, then the app fallbacks, then the logo). */
+  footerLogoUrl: string | null;
   headerImageUrl: string | null;
   heroImageUrl: string | null;
   email: string | null;
@@ -65,6 +69,7 @@ export class SiteSettingsService {
   private readonly stateSubject: BehaviorSubject<SiteState>;
   private requested = false;
   private settings: TenantSettings | null = null;
+  private tenant: SiteTenantInfo | null = null;
   private page: { title: string | null; description?: string | null } = { title: null };
 
   readonly state$: Observable<SiteState>;
@@ -83,6 +88,7 @@ export class SiteSettingsService {
     // Texts (title, motto, menu labels) follow the language picked in the header.
     this.i18n.language$.pipe(skip(1)).subscribe(() => {
       this.stateSubject.next(this.buildState(this.settings, this.snapshot.loaded));
+      this.applyIcon();
     });
   }
 
@@ -100,13 +106,15 @@ export class SiteSettingsService {
       return;
     }
     this.requested = true;
-    this.api
-      .getSettings()
-      .pipe(catchError(() => of(null)))
-      .subscribe((settings) => {
+    forkJoin({
+      settings: this.api.getSettings().pipe(catchError(() => of(null))),
+      tenant: this.api.getTenant().pipe(catchError(() => of(null))),
+    }).subscribe(({ settings, tenant }) => {
         this.settings = settings;
+        this.tenant = tenant;
         this.applyTheme(settings);
         this.stateSubject.next(this.buildState(settings, true));
+        this.applyIcon();
         // Re-apply the current page title with the site name from the dashboard.
         this.setPageTitle(this.page.title, this.page.description);
       });
@@ -133,14 +141,18 @@ export class SiteSettingsService {
     const browserTitle = settings ? localized(settings as unknown as Record<string, unknown>, 'browserTitle', lang) : '';
     const motto = settings ? localized(settings as unknown as Record<string, unknown>, 'motto', lang) : '';
     const navigation = this.menuToNavigation(settings?.menu || []);
+    const logoUrl = this.api.resolveImageUrl(settings?.mainImageUrl) || this.config.logoUrl || null;
+    const tenantIcon = this.api.tenantIcon(this.tenant);
     return {
       loaded,
       settings,
       name: browserTitle || this.config.siteName,
       motto: motto || this.i18n.text(this.config.motto),
-      logoUrl: this.api.resolveUrl(settings?.mainImageUrl) || this.config.logoUrl || null,
-      headerImageUrl: this.api.resolveUrl(settings?.headerImageUrl) || this.config.headerImageUrl || null,
-      heroImageUrl: this.api.resolveUrl(settings?.heroImageUrl) || this.config.heroImageUrl || null,
+      logoUrl,
+      iconUrl: tenantIcon || this.config.faviconUrl || null,
+      footerLogoUrl: tenantIcon || this.config.footerLogoUrl || logoUrl,
+      headerImageUrl: this.api.resolveImageUrl(settings?.headerImageUrl) || this.config.headerImageUrl || null,
+      heroImageUrl: this.api.resolveImageUrl(settings?.heroImageUrl) || this.config.heroImageUrl || null,
       email: settings?.email || this.config.email || null,
       navigation: navigation.length ? navigation : this.config.navigation,
       social: this.socialLinks(settings),
@@ -190,6 +202,33 @@ export class SiteSettingsService {
     return result;
   }
 
+  // ------------------------------------------------------------------ icon
+
+  /** Points the browser icon (and the touch icon) at the tenant icon, or the app fallback. */
+  private applyIcon(): void {
+    const href = this.snapshot.iconUrl;
+    if (!href) {
+      return;
+    }
+    const head = this.document.head;
+    const rels = ['icon', 'apple-touch-icon'];
+    rels.forEach((rel) => {
+      const links = Array.from(head.querySelectorAll<HTMLLinkElement>(`link[rel="${rel}"], link[rel="shortcut ${rel}"]`));
+      if (!links.length) {
+        const link = this.document.createElement('link');
+        link.rel = rel;
+        head.appendChild(link);
+        links.push(link);
+      }
+      links.forEach((link) => {
+        if (link.getAttribute('href') !== href) {
+          link.removeAttribute('type');
+          link.setAttribute('href', href);
+        }
+      });
+    });
+  }
+
   // ------------------------------------------------------------------ theme
 
   private applyTheme(settings: TenantSettings | null): void {
@@ -199,18 +238,27 @@ export class SiteSettingsService {
     const other: TenantThemeColors = (dark ? settings?.lightTheme : settings?.darkTheme) || {};
 
     const accent = own['primary-color'] || other['primary-color'] || base.accent;
+    const text = own['text-color'] || base.text;
+    const heading = own['title-color'] || base.heading;
+    const border = own['input-border-color'] || base.border;
+    // Dashboard > Tenant > Preferences > Colors: page, header and card colors (older keys stay as fallbacks).
+    const surface =
+      own['card-background-color'] || (dark ? own['surface-color'] || own['soft-color'] : own['soft-color']) || base.surface;
     const colors: Record<string, string | undefined> = {
       accent,
       'accent-hover': own['primary-color-hover'] || other['primary-color-hover'] || base.accentHover || accent,
       'on-accent': own['text-color-for-labels'] || base.onAccent,
-      bg: (dark ? own['background-color'] : own['offwhite']) || base.background,
-      surface: (dark ? own['surface-color'] || own['soft-color'] : own['soft-color']) || base.surface,
-      'surface-alt': base.surfaceAlt || base.surface,
-      text: own['text-color'] || base.text,
-      heading: own['title-color'] || base.heading,
+      bg: own['background-color'] || (dark ? undefined : own['offwhite']) || base.background,
+      surface,
+      'surface-alt': base.surfaceAlt || surface,
+      text,
+      heading,
       muted: base.muted,
-      border: own['input-border-color'] || base.border,
-      'header-bg': own['black'] || base.headerBackground || base.background,
+      border,
+      'header-bg': own['header-background-color'] || own['black'] || base.headerBackground || base.background,
+      'card-heading': own['card-title-color'] || heading,
+      'card-text': own['card-text-color'] || text,
+      'card-border': own['card-border-color'] || border,
     };
 
     const root = this.document.documentElement;

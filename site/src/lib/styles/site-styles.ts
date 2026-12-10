@@ -4,7 +4,11 @@
  * Colors come from CSS variables set by SiteSettingsService (dashboard theme or app defaults).
  */
 export const SITE_STYLES = `
+/* Card colors default to the page colors until SiteSettingsService sets them. */
 :root {
+  --ml-card-heading: var(--ml-heading);
+  --ml-card-text: var(--ml-text);
+  --ml-card-border: var(--ml-border);
   --ml-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --ml-font-display: 'Oswald', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
   --ml-radius: 4px;
@@ -156,7 +160,10 @@ body.ml-body {
 .ml-link-more i { margin-left: 6px; transition: transform .2s var(--ml-ease); }
 .ml-link-more:hover i { transform: translateX(4px); }
 
-.ml-card { background: var(--ml-surface); border: 1px solid var(--ml-border); border-radius: var(--ml-radius); }
+.ml-card {
+  --ml-heading: var(--ml-card-heading); --ml-text: var(--ml-card-text); --ml-border: var(--ml-card-border);
+  background: var(--ml-surface); color: var(--ml-text); border: 1px solid var(--ml-border); border-radius: var(--ml-radius);
+}
 .ml-panel { padding: 8px 0 0; }
 
 /* rich text (bio, articles, contact...) */
@@ -304,8 +311,8 @@ body.ml-body {
 .ml-link-groups { display: grid; gap: 28px; }
 .ml-link-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 .ml-link-list a {
-  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--ml-radius-sm); border: 1px solid var(--ml-border);
-  background: var(--ml-surface); color: var(--ml-heading) !important; font-weight: 500; transition: border-color .2s, transform .2s var(--ml-ease);
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--ml-radius-sm); border: 1px solid var(--ml-card-border);
+  background: var(--ml-surface); color: var(--ml-card-heading) !important; font-weight: 500; transition: border-color .2s, transform .2s var(--ml-ease);
 }
 .ml-link-list a:hover { border-color: var(--ml-accent); }
 .ml-link-list a i:first-child { width: 22px; text-align: center; color: var(--ml-accent); font-size: 17px; }

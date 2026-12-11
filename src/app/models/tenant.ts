@@ -4,8 +4,6 @@ import { Type } from './type';
 export class Tenant {
   id: number | string = '';
   title!: string;
-  titleFr?: string;
-  descriptionFr?: string;
   code!: string;
   path!: string;
   url!: string;
@@ -16,11 +14,21 @@ export class Tenant {
   memo?: string;
   memoEn?: string;
   memoFr?: string;
+  /** When true, users who sign up on this tenant wait for an administrator's approval (default for new tenants). */
+  requireUserApproval?: boolean;
+  /** The tenant's single phone, in E.164 (e.g. `+15145551234`). */
   phoneNumber: string = '';
+  /** ISO 3166-1 alpha-2 of the phone's country (e.g. `CA`), as `Country.code2Digits`. */
+  phoneCountry?: string | null;
+  /** @deprecated no longer edited (one phone only); kept for old data. */
   phoneOperator: string = '';
+  /** @deprecated no longer edited; kept for old data. */
   phoneWhatsapp: boolean = false;
+  /** @deprecated one phone only; kept for old data. */
   phone2Number: string = '';
+  /** @deprecated one phone only; kept for old data. */
   phone2Operator: string = '';
+  /** @deprecated one phone only; kept for old data. */
   phone2Whatsapp: boolean = false;
   creci: string = '';
   facebook: string = '';

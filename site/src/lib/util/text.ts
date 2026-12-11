@@ -104,3 +104,60 @@ export function hexToRgbTriplet(hex: string): string | null {
   const n = parseInt(value, 16);
   return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
 }
+
+/** Display text and `tel:` link of a phone number. */
+export interface SitePhone {
+  display: string;
+  href: string;
+}
+
+/**
+ * Formats a phone stored in E.164 (`+15145551234`, Dashboard > Tenant > Contacts) for display:
+ * NANP `+1 514-555-1234`, Brazil `+55 31 91234-5678`, France `+33 1 23 45 67 89`, others `+CC 123 456 789`.
+ * Numbers without `+` are prefixed with the country calling code of `country` when known (CA/US/BR/FR/PT).
+ * Returns null for an empty value; a value that is not a phone number is shown as typed.
+ */
+export function formatPhone(phone: string | null | undefined, country?: string | null): SitePhone | null {
+  const raw = (phone || '').trim();
+  if (!raw) {
+    return null;
+  }
+  let digits = raw.replace(/[^\d]/g, '');
+  if (!digits) {
+    return null;
+  }
+  if (!raw.startsWith('+')) {
+    if (raw.startsWith('00')) {
+      digits = digits.slice(2);
+    } else {
+      const prefix = COUNTRY_CALLING_CODES[(country || '').trim().toUpperCase()];
+      if (!prefix) {
+        return { display: raw, href: `tel:${digits}` };
+      }
+      digits = (prefix === '1' && digits.length === 11 && digits.startsWith('1') ? '' : prefix) + digits.replace(/^0+/, '');
+    }
+  }
+  return { display: groupDigits(digits), href: `tel:+${digits}` };
+}
+
+const COUNTRY_CALLING_CODES: Record<string, string> = { CA: '1', US: '1', BR: '55', FR: '33', PT: '351' };
+
+function groupDigits(digits: string): string {
+  if (digits.startsWith('1') && digits.length === 11) {
+    return `+1 ${digits.slice(1, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
+    const area = digits.slice(2, 4);
+    const local = digits.slice(4);
+    const split = local.length - 4;
+    return `+55 ${area} ${local.slice(0, split)}-${local.slice(split)}`;
+  }
+  if (digits.startsWith('33') && digits.length === 11) {
+    const local = digits.slice(2);
+    return `+33 ${local.charAt(0)} ${local.slice(1).replace(/(\d{2})(?=\d)/g, '$1 ')}`;
+  }
+  const codeLength = digits.length > 11 ? 3 : 2;
+  const code = digits.slice(0, codeLength);
+  const rest = digits.slice(codeLength).replace(/(\d{3})(?=\d{3,})/g, '$1 ');
+  return `+${code} ${rest}`;
+}

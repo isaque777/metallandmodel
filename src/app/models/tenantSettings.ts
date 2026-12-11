@@ -27,6 +27,11 @@ export interface TenantMenuItem {
 export interface TenantHomeSection {
   id?: number | null;
   area: TenantHomeArea;
+  /**
+   * Portal keys: CAROUSEL, LATEST_NEWS, POPULAR_POSTS, REVIEWS, MEMO_FEED, AD_BANNER, RADIO_PLAYER, REFLECTION,
+   * FEATURED_TODAY, MATERIALS, MOST_POPULAR, SOCIAL_NETWORKS.
+   * Artist/label site home (MAIN area, in order): HERO, LATEST_NEWS, RELEASES, ROSTER (labels), SOCIAL_NETWORKS.
+   */
   sectionKey: string;
   title?: string | null;
   titleEn?: string | null;

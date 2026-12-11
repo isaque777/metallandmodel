@@ -1,10 +1,11 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Inject, Injectable } from '@angular/core';
 import { Album, Memo, MemoListItem, Pagination, TenantSettings, Wrapper } from '@isaque777/metallandmodel';
-import { Observable } from 'rxjs';
-import { shareReplay } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
+import { catchError, map, shareReplay } from 'rxjs/operators';
 
 import { ResolvedSiteConfig, SITE_CONFIG } from '../config';
+import { SiteApiLinkGroup, SiteApiMember } from '../util/site-data';
 import { SiteI18nService } from './site-i18n.service';
 
 /** Public fields of the tenant used by the site (Dashboard > Tenant > About us). */
@@ -15,6 +16,11 @@ export interface SiteTenantInfo {
   memo?: string | null;
   memoEn?: string | null;
   memoFr?: string | null;
+  email?: string | null;
+  /** Single phone of the tenant, E.164 (`+15145551234`), Dashboard > Tenant > Contacts. */
+  phoneNumber?: string | null;
+  /** ISO 3166-1 alpha-2 country of the phone (`CA`). */
+  phoneCountry?: string | null;
   /** Files uploaded in Dashboard > Tenant > Files (logo, icon, banner...). */
   tenantFile?: SiteTenantFile[] | null;
 }
@@ -42,6 +48,7 @@ export class SiteApiService {
   private readonly headers: HttpHeaders;
   private readonly base: string;
   private tenant$?: Observable<SiteTenantInfo | null>;
+  private bandIds$?: Observable<number[]>;
 
   constructor(
     private readonly http: HttpClient,
@@ -74,10 +81,10 @@ export class SiteApiService {
     return this.tenant$;
   }
 
-  /** Latest news that have a picture (home page). */
-  getLatestNews(maxResults: number): Observable<Memo[]> {
+  /** Latest news that have a picture (home page). `typeCode` defaults to `SiteConfig.newsTypeCode`. */
+  getLatestNews(maxResults: number, typeCode?: string | null): Observable<Memo[]> {
     const params = new HttpParams()
-      .set('code', this.config.newsTypeCode)
+      .set('code', typeCode || this.config.newsTypeCode)
       .set('cacheable', 'false')
       .set('language', this.i18n.language);
     return this.http.get<Memo[]>(`${this.base}/public/memo/maxResults/${maxResults}/latestMemoByTypeWithImage`, {
@@ -105,6 +112,44 @@ export class SiteApiService {
   getMemo(id: number): Observable<Memo> {
     const params = new HttpParams().set('factory', 'false').set('language', this.i18n.language);
     return this.http.get<Memo>(`${this.base}/public/memo/${id}/display`, { headers: this.headers, params });
+  }
+
+  /**
+   * Bands of the site: `SiteConfig.bandIds` when set, otherwise the tenant bands
+   * (`GET /public/tenant/{code}/bandIds`, Dashboard > Bands). Requested once per visit; `[]` on error.
+   */
+  getBandIds(): Observable<number[]> {
+    if (!this.bandIds$) {
+      this.bandIds$ = (
+        this.config.bandIds.length
+          ? of(this.config.bandIds)
+          : this.http
+              .get<number[]>(`${this.base}/public/tenant/${encodeURIComponent(this.config.tenantCode)}/bandIds`, { headers: this.headers })
+              .pipe(
+                map((ids) => (Array.isArray(ids) ? ids.filter((id) => Number.isFinite(id)) : [])),
+                catchError(() => of(this.config.bandIds)),
+              )
+      ).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+    }
+    return this.bandIds$;
+  }
+
+  /** Site links grouped by type (Dashboard > Tenant > Links), in the visitor language. */
+  getSiteLinks(): Observable<SiteApiLinkGroup[]> {
+    const params = new HttpParams().set('language', this.i18n.language);
+    return this.http.get<SiteApiLinkGroup[]>(`${this.base}/public/site/${encodeURIComponent(this.config.tenantCode)}/links`, {
+      headers: this.headers,
+      params,
+    });
+  }
+
+  /** Members of the tenant bands (current lineup first), roles in the visitor language. */
+  getLineup(): Observable<SiteApiMember[]> {
+    const params = new HttpParams().set('language', this.i18n.language);
+    return this.http.get<SiteApiMember[]>(`${this.base}/public/site/${encodeURIComponent(this.config.tenantCode)}/lineup`, {
+      headers: this.headers,
+      params,
+    });
   }
 
   getAlbumsByBands(bandIds: number[]): Observable<Wrapper<Album>> {

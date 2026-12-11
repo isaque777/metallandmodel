@@ -1,5 +1,6 @@
 import { buildSlots } from '../util/pagination';
-import { hexToRgbTriplet, isExternalUrl, localized, socialIconFor, stripHtml, truncate } from '../util/text';
+import { initialsOf, toSiteLinkGroups } from '../util/site-data';
+import { formatPhone, hexToRgbTriplet, isExternalUrl, localized, socialIconFor, stripHtml, truncate } from '../util/text';
 
 describe('localized', () => {
   const memo = { title: 'Título', titleEn: 'Title', titleFr: '' };
@@ -66,5 +67,44 @@ describe('buildSlots', () => {
     expect(buildSlots(10, 20)).toEqual([1, 'gap', 9, 10, 11, 'gap', 20]);
     expect(buildSlots(20, 20)).toEqual([1, 'gap', 19, 20]);
     expect(buildSlots(99, 20)).toEqual([1, 'gap', 19, 20]);
+  });
+});
+
+describe('formatPhone', () => {
+  it('formats E.164 numbers and builds the tel: link', () => {
+    expect(formatPhone('+15145551234')).toEqual({ display: '+1 514-555-1234', href: 'tel:+15145551234' });
+    expect(formatPhone('+5531912345678')).toEqual({ display: '+55 31 91234-5678', href: 'tel:+5531912345678' });
+    expect(formatPhone('+553112345678')?.display).toBe('+55 31 1234-5678');
+    expect(formatPhone('+33123456789')?.display).toBe('+33 1 23 45 67 89');
+  });
+
+  it('uses the phone country for local numbers and keeps unknown formats', () => {
+    expect(formatPhone('(514) 555-1234', 'CA')).toEqual({ display: '+1 514-555-1234', href: 'tel:+15145551234' });
+    expect(formatPhone('(31) 91234-5678', 'BR')?.href).toBe('tel:+5531912345678');
+    expect(formatPhone('555 1234')).toEqual({ display: '555 1234', href: 'tel:5551234' });
+    expect(formatPhone('  ')).toBeNull();
+    expect(formatPhone(null)).toBeNull();
+  });
+});
+
+describe('site data', () => {
+  const groups = [
+    { typeCode: 'RELATED', title: 'Related', shop: false, links: [{ label: 'Krig', url: 'https://krig.fi8.xyz/' }, { label: 'x', url: '' }] },
+    { typeCode: 'SHOP_DIGITAL', title: 'Digital', shop: true, links: [{ label: 'Bandcamp', url: 'https://x.bandcamp.com', icon: 'fa-brands fa-bandcamp' }] },
+    { typeCode: 'FRIENDS', title: 'Friends', shop: false, links: [] },
+  ];
+
+  it('splits the groups between the Links and the Merch pages', () => {
+    const links = toSiteLinkGroups(groups, false);
+    expect(links).toHaveLength(1);
+    expect(links[0].links).toEqual([{ label: 'Krig', url: 'https://krig.fi8.xyz/', icon: 'fa-solid fa-globe', external: true }]);
+    expect(toSiteLinkGroups(groups, true)[0].links[0].icon).toBe('fa-brands fa-bandcamp');
+    expect(toSiteLinkGroups(null, true)).toEqual([]);
+  });
+
+  it('computes initials', () => {
+    expect(initialsOf('Isaque Soares Silva')).toBe('IS');
+    expect(initialsOf('  krig ')).toBe('K');
+    expect(initialsOf(undefined)).toBe('');
   });
 });

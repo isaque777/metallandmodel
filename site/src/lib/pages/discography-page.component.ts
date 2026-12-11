@@ -23,7 +23,7 @@ interface DiscographyView {
 }
 
 /**
- * Releases of `config.bandIds`. Artist sites show "Albums & EPs" + "Other releases";
+ * Releases of `config.bandIds` (or of the tenant bands when the config has none). Artist sites show "Albums & EPs" + "Other releases";
  * label sites show every release with an artist filter.
  */
 @Component({
@@ -77,7 +77,7 @@ interface DiscographyView {
 })
 export class DiscographyPageComponent implements OnInit {
   readonly isLabel: boolean;
-  readonly multiArtist: boolean;
+  multiArtist: boolean;
   readonly skeletons = Array.from({ length: 8 });
   title: LocalizedText;
   intro: LocalizedText;
@@ -99,9 +99,13 @@ export class DiscographyPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const source$: Observable<{ items: Album[] }> = this.config.bandIds.length
-      ? this.api.getAlbumsByBands(this.config.bandIds)
-      : of({ items: [] as Album[] });
+    // Bands: SiteConfig.bandIds, otherwise the tenant bands (GET /public/tenant/{code}/bandIds).
+    const source$: Observable<{ items: Album[] }> = this.api.getBandIds().pipe(
+      switchMap((bandIds) => {
+        this.multiArtist = this.isLabel || bandIds.length > 1;
+        return bandIds.length ? this.api.getAlbumsByBands(bandIds) : of({ items: [] as Album[] });
+      }),
+    );
     // Requested again when the visitor switches language (translated album titles and notes).
     const releases$ = this.i18n.language$.pipe(
       switchMap(() =>

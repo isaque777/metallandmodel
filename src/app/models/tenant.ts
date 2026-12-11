@@ -20,6 +20,11 @@ export class Tenant {
   phoneNumber: string = '';
   /** ISO 3166-1 alpha-2 of the phone's country (e.g. `CA`), as `Country.code2Digits`. */
   phoneCountry?: string | null;
+  /**
+   * Google Analytics / Tag Manager id of the public sites: `G-`, `GT-`, `AW-`, `UA-` or `GTM-` followed by at least
+   * 4 of `A-Z 0-9 -` (stored upper case, null when not set). Send `''` to clear it (null keeps the stored value).
+   */
+  analyticsId?: string | null;
   /** @deprecated no longer edited (one phone only); kept for old data. */
   phoneOperator: string = '';
   /** @deprecated no longer edited; kept for old data. */

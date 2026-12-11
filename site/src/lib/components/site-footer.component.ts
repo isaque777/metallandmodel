@@ -1,10 +1,14 @@
 import { AsyncPipe, NgFor, NgIf } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 
 import { ResolvedSiteConfig, SITE_CONFIG } from '../config';
 import { TranslatePipe } from '../pipes/i18n.pipes';
+import { SiteApiService } from '../services/site-api.service';
 import { SiteSettingsService, SiteState } from '../services/site-settings.service';
+import { SitePhone, formatPhone } from '../util/text';
 import { NavLinkComponent } from './nav-link.component';
 import { SocialLinksComponent } from './social-links.component';
 
@@ -41,6 +45,9 @@ import { SocialLinksComponent } from './social-links.component';
             <li *ngIf="state.email">
               <a [href]="'mailto:' + state.email"><i class="fa-solid fa-envelope" aria-hidden="true"></i>{{ state.email }}</a>
             </li>
+            <li *ngIf="phone$ | async as phone">
+              <a [href]="phone.href"><i class="fa-solid fa-phone" aria-hidden="true"></i>{{ phone.display }}</a>
+            </li>
             <li><a routerLink="/news"><i class="fa-solid fa-newspaper" aria-hidden="true"></i>{{ 'footer.allNews' | mlT }}</a></li>
             <li *ngIf="config.rssUrl">
               <a [href]="config.rssUrl" target="_blank" rel="noopener"><i class="fa-solid fa-rss" aria-hidden="true"></i>{{ 'footer.rss' | mlT }}</a>
@@ -67,12 +74,20 @@ export class SiteFooterComponent {
   readonly year = new Date().getFullYear();
   readonly poweredByUrl = 'https://swishy.fi8.xyz/';
   private readonly failed = new Set<string>();
+  /** Tenant phone (Dashboard > Tenant > Contacts), formatted, with its tel: link. */
+  readonly phone$: Observable<SitePhone | null>;
 
   constructor(
     readonly settings: SiteSettingsService,
     @Inject(SITE_CONFIG) readonly config: ResolvedSiteConfig,
     private readonly cdr: ChangeDetectorRef,
-  ) {}
+    api: SiteApiService,
+  ) {
+    this.phone$ = api.getTenant().pipe(
+      map((tenant) => formatPhone(tenant?.phoneNumber, tenant?.phoneCountry)),
+      catchError(() => of(null)),
+    );
+  }
 
   /** Tenant icon, then the app footer picture, then the logo; a picture that fails to load falls back to the next one. */
   footerImage(state: SiteState): string | null {

@@ -1,13 +1,15 @@
 import { AsyncPipe, NgFor, NgIf } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Inject, OnInit } from '@angular/core';
 import { Observable, combineLatest, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { SitePageComponent } from '../components/site-page.component';
 import { ResolvedSiteConfig, SITE_CONFIG, SiteLinkGroup } from '../config';
 import { LocalizedTextPipe, TranslatePipe } from '../pipes/i18n.pipes';
 import { SidebarAdItem, SiteApiService } from '../services/site-api.service';
+import { SiteI18nService } from '../services/site-i18n.service';
 import { SiteSettingsService } from '../services/site-settings.service';
+import { toSiteLinkGroups } from '../util/site-data';
 import { isExternalUrl, socialIconFor } from '../util/text';
 
 interface LinksView {
@@ -17,7 +19,10 @@ interface LinksView {
 
 const AD_HEIGHT = 420;
 
-/** Official channels (dashboard social links) + the app link groups + a random Metal Land ad. */
+/**
+ * Official channels (dashboard social links) + the site links by type (Dashboard > Tenant > Links, falling back to
+ * `SiteConfig.linkGroups` while the tenant has none) + a random Metal Land ad.
+ */
 @Component({
   selector: 'ml-links-page',
   standalone: true,
@@ -54,6 +59,7 @@ export class LinksPageComponent implements OnInit {
   constructor(
     private readonly api: SiteApiService,
     private readonly settings: SiteSettingsService,
+    private readonly i18n: SiteI18nService,
     @Inject(SITE_CONFIG) private readonly config: ResolvedSiteConfig,
   ) {}
 
@@ -70,8 +76,18 @@ export class LinksPageComponent implements OnInit {
         )
       : of(null);
 
-    this.view$ = combineLatest([this.settings.state$, ad$]).pipe(
-      map(([state, ad]) => {
+    // Requested again when the visitor switches language (group titles and labels).
+    const groups$ = this.i18n.language$.pipe(
+      switchMap(() =>
+        this.api.getSiteLinks().pipe(
+          map((groups) => toSiteLinkGroups(groups, false)),
+          catchError(() => of([] as SiteLinkGroup[])),
+        ),
+      ),
+    );
+
+    this.view$ = combineLatest([this.settings.state$, ad$, groups$]).pipe(
+      map(([state, ad, dbGroups]) => {
         const official: SiteLinkGroup = {
           title: 'links.official',
           links: state.social.map((link) => ({ label: link.label, url: link.url, icon: link.icon, external: true })),
@@ -79,10 +95,11 @@ export class LinksPageComponent implements OnInit {
         if (state.email) {
           official.links.push({ label: state.email, url: `mailto:${state.email}`, icon: 'fa-solid fa-envelope' });
         }
-        const extra = (this.config.linkGroups || []).map((group) => ({
+        const fallback = (this.config.linkGroups || []).map((group) => ({
           ...group,
           links: group.links.map((link) => ({ ...link, icon: link.icon || socialIconFor(link.url).icon })),
         }));
+        const extra = dbGroups.length ? dbGroups : fallback;
         return { groups: [official, ...extra].filter((group) => group.links.length), ad };
       }),
     );

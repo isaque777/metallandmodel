@@ -123,6 +123,7 @@ const EN: SiteMessages = {
 
   'contact.intro': 'Booking, press, interviews or just saying hello.',
   'contact.email': 'E-mail',
+  'contact.phone': 'Phone',
   'contact.social': 'Social',
   'contact.follow': 'Follow and message us on the platforms below.',
   'contact.soon': 'Contact details coming soon.',
@@ -248,6 +249,7 @@ const PT: SiteMessages = {
 
   'contact.intro': 'Shows, imprensa, entrevistas ou só para dizer olá.',
   'contact.email': 'E-mail',
+  'contact.phone': 'Telefone',
   'contact.social': 'Redes sociais',
   'contact.follow': 'Siga e fale conosco nas plataformas abaixo.',
   'contact.soon': 'Dados de contato em breve.',
@@ -373,6 +375,7 @@ const FR: SiteMessages = {
 
   'contact.intro': 'Spectacles, presse, entrevues ou simplement pour dire bonjour.',
   'contact.email': 'Courriel',
+  'contact.phone': 'Téléphone',
   'contact.social': 'Réseaux sociaux',
   'contact.follow': 'Suivez-nous et écrivez-nous sur les plateformes ci-dessous.',
   'contact.soon': 'Coordonnées bientôt disponibles.',

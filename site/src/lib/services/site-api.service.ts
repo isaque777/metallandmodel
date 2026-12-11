@@ -23,6 +23,8 @@ export interface SiteTenantInfo {
   phoneCountry?: string | null;
   /** Files uploaded in Dashboard > Tenant > Files (logo, icon, banner...). */
   tenantFile?: SiteTenantFile[] | null;
+  /** Google Analytics / Tag Manager id (G-, GT-, AW-, UA-, GTM-), Dashboard > Tenant > Configuration. */
+  analyticsId?: string | null;
 }
 
 export interface SiteTenantFile {

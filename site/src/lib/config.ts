@@ -31,19 +31,33 @@ export interface SiteLinkGroup {
   links: SiteNavItem[];
 }
 
-/** Colors used when the tenant has no theme configured in the dashboard. */
+/**
+ * Colors used when the tenant has no theme configured in the dashboard (hex `#rrggbb`).
+ * Same 10 tokens as the dashboard, published as `--ml-<token>` (`headerBackground` -> `--ml-header-background`).
+ */
 export interface SiteThemeDefaults {
-  accent: string;
-  accentHover?: string;
-  onAccent?: string;
-  background: string;
-  surface: string;
-  surfaceAlt?: string;
-  text: string;
-  heading: string;
-  muted?: string;
+  background?: string;
+  surface?: string;
+  text?: string;
+  textMuted?: string;
+  heading?: string;
+  /** Brand color: buttons, links, active menu entry, focus ring. */
+  primary?: string;
+  /** Text on `primary`. */
+  onPrimary?: string;
   border?: string;
   headerBackground?: string;
+  headerText?: string;
+  /** @deprecated use `primary` (kept for one version). */
+  accent?: string;
+  /** @deprecated derived from `primary`; ignored. */
+  accentHover?: string;
+  /** @deprecated use `onPrimary` (kept for one version). */
+  onAccent?: string;
+  /** @deprecated derived from `surface`; ignored. */
+  surfaceAlt?: string;
+  /** @deprecated use `textMuted` (kept for one version). */
+  muted?: string;
 }
 
 export interface SiteConfig {
@@ -65,19 +79,19 @@ export interface SiteConfig {
   languages?: SiteLanguage[];
   /** Overrides or adds translation keys: `{ pt: { 'nav.shop': 'Loja' } }`. */
   messages?: Partial<Record<SiteLanguage, Record<string, string>>>;
-  /** Band ids whose albums feed the discography/releases pages. */
+  /** Band ids whose albums feed the discography/releases pages. Empty = the tenant bands (`/public/tenant/{code}/bandIds`). */
   bandIds?: number[];
   /** Memo type used for the news feed. Default `NEWS`. */
   newsTypeCode?: string;
   /** Navigation used when the tenant has no menu configured in the dashboard. */
   navigation: SiteNavItem[];
-  /** Extra link groups for the Links page (related bands, labels, ...). */
+  /** Link groups of the Links page used while the tenant has none in Dashboard > Tenant > Links. */
   linkGroups?: SiteLinkGroup[];
-  /** Groups shown on the Merch page (`/shop`). */
+  /** Groups of the Merch page (`/shop`) used while the tenant has no shop link in Dashboard > Tenant > Links. */
   shopGroups?: SiteLinkGroup[];
   /** Intro text of the Merch page. */
   shopIntro?: LocalizedText;
-  /** JSON file with the lineup (artist) or the roster (label). Default `assets/lineup.json`. */
+  /** JSON file with the roster (label) or the lineup used while the tenant bands have no member (artist). Default `assets/lineup.json`. */
   lineupUrl?: string;
   /** Social links used until they are configured in Dashboard > Tenant > Site customization > Social networks. */
   socialLinks?: Array<{ url: string; label?: string; icon?: string }>;

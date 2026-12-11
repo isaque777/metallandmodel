@@ -47,11 +47,45 @@ The `artistic` app builds this config at runtime instead: it looks the tenant up
 `GET /public/tenant/findByUrl?url=<page origin>` (Dashboard > Tenant > URL) and its bands with
 `GET /public/tenant/{code}/bandIds`, so one deployment serves any artist.
 
-**Colors.** Dashboard > Tenant > Preferences > Colors (`darkTheme` for dark sites, `lightTheme` for light ones) feeds the
-CSS variables: `primary-color` / `primary-color-hover` (accent), `background-color` (page), `header-background-color`
-(top bar, banner, footer), `card-background-color`, `card-title-color`, `card-text-color`, `card-border-color` (cards and
-link tiles), `title-color`, `text-color`, `text-color-for-labels`. Older keys (`offwhite`, `soft-color`, `surface-color`,
-`black`) are still read as fallbacks.
+**Colors.** Dashboard > Tenant > Preferences > Colors (`darkTheme` for dark sites, `lightTheme` for light ones) holds
+10 tokens, the same in every Metal Land site (artist sites, artistic, metallandfront). Each becomes `--ml-<key>` (and
+`--ml-<key>-rgb`, an `r, g, b` triplet for `rgba()`) on `<html>`:
+
+| Group | Key | Used for |
+|---|---|---|
+| Page | `background` | page background |
+| Page | `surface` | cards, tiles, drawer, inputs |
+| Page | `border` | card, input and divider borders |
+| Text | `text` | body text (AA 4.5:1 on `background` and `surface`) |
+| Text | `text-muted` | dates, counters, secondary text |
+| Text | `heading` | titles |
+| Brand | `primary` | buttons, links, active menu entry, focus ring |
+| Brand | `on-primary` | text on `primary` (AA 4.5:1) |
+| Header | `header-background` | top bar, banner, footer |
+| Header | `header-text` | text and icons on `header-background` |
+
+Hover, focus, link and footer colors are derived (`--ml-primary-hover` is `primary` mixed with 18% black,
+`--ml-link`, `--ml-focus`, `--ml-footer-background`, `--ml-footer-text`, `--ml-surface-alt`), never configured.
+`SiteConfig.theme` takes the same tokens in camelCase (`primary`, `onPrimary`, `textMuted`, `headerBackground`...).
+
+Shared class names (the same in metallandfront): `ml-page`, `ml-header`, `ml-nav`, `ml-footer`, `ml-section`,
+`ml-section__title`, `ml-card`, `ml-card__title`, `ml-card__text`, `ml-btn`, `ml-btn--primary`, `ml-link`, `ml-muted`,
+`ml-avatar`.
+
+Backward compatibility (one version): stored old keys are mapped on read (`normalizeThemeColors`; the dashboard saves
+only the new keys): `background-color`/`offwhite` (light) -> `background`; `card-background-color`/`surface-color`
+(dark)/`soft-color` -> `surface`; `text-color`/`card-text-color` -> `text`; `title-color`/`card-title-color` -> `heading`;
+`primary-color`/`background-color-for-labels` -> `primary`; `text-color-for-labels` -> `on-primary`;
+`card-border-color`/`input-border-color` -> `border`; `header-background-color`/`black` -> `header-background`.
+The old CSS variables `--ml-bg`, `--ml-accent` (`-rgb`, `-hover`), `--ml-on-accent`, `--ml-muted`, `--ml-header-bg`,
+`--ml-card-heading`, `--ml-card-text`, `--ml-card-border` are still set as aliases, and `SiteConfig.theme.accent`,
+`onAccent`, `muted` still work; they will be removed in the next major version. The SQL
+`metalland/java/src/main/resources/sql/2026-12-12-theme-colors.sql` copies the old keys to the new ones in the database.
+
+**Analytics.** When the tenant has `analyticsId` (Dashboard > Tenant > Configuration; `G-`, `GT-`, `AW-`, `UA-` or
+`GTM-`), `SiteAnalyticsService` adds gtag.js (or the Tag Manager container for `GTM-` ids) once, in the browser only,
+and sends one `page_view` per router navigation (`NavigationEnd`, the automatic gtag page view is turned off).
+Nothing to configure in the sites.
 
 **Icons.** The browser icon and the footer picture are the tenant file of type `favicon`, `icon` or `logo`
 (Dashboard > Tenant > Files, first match in that order). Without one they fall back to `SiteConfig.faviconUrl`
@@ -63,6 +97,20 @@ link tiles), `title-color`, `text-color`, `text-color-for-labels`. Older keys (`
 Routes provided by `metallandSiteRoutes()`: `/home`, `/news` (paginated, searchable), `/news/:id`, `/memo/:id/view` (legacy links),
 `/bio` (tenant About us), `/disco`, `/discography-details/:id`, `/lineup`, `/link`, `/shop`, `/contact`.
 Pass `{ lineup: false }` (etc.) to drop a page.
+
+**Data from the database (config values are fallbacks).**
+
+| Page | Source | Fallback |
+| --- | --- | --- |
+| Menu (header, drawer, footer) | `settings.menu` (Dashboard > Tenant > Preferences > Menu) | `SiteConfig.navigation` |
+| Links (`/link`) | `GET /public/site/{code}/links?language=` groups with `shop: false` (Dashboard > Tenant > Links: OFFICIAL, STREAMING, RELATED, FRIENDS...) | `SiteConfig.linkGroups` |
+| Merch (`/shop`) | same endpoint, groups with `shop: true` (SHOP_PHYSICAL, SHOP_DIGITAL, DONATE) | `SiteConfig.shopGroups` |
+| Lineup (`/lineup`, artist sites) | `GET /public/site/{code}/lineup?language=` (members of the tenant bands: name, instruments, photo, years, current) | `SiteConfig.lineupUrl` (`assets/lineup.json`); label rosters always use the JSON |
+| Discography / home releases | albums of `SiteConfig.bandIds`, or of `GET /public/tenant/{code}/bandIds` when the config has none | — |
+| Phone (contact page, footer) | tenant `phoneNumber` (E.164) + `phoneCountry`, shown with `formatPhone()` as a `tel:` link | hidden |
+| Home sections | `settings.homeSections`, area `MAIN`, in order, `active !== false`: `HERO`, `LATEST_NEWS` (`maxItems` default 7, `memoTypeCode` else `newsTypeCode`), `RELEASES` (default 6), `ROSTER`, `SOCIAL_NETWORKS`; `title`/`titleEn`/`titleFr` replace the headings | hero, latest news, releases (+ roster on label sites) |
+
+Links, lineup and home data are requested again when the visitor switches language. Every API picture URL carries `language=`.
 
 **Languages (EN / PT / FR).** The top bar has a language switch. The first visit uses the browser language when the
 site offers it, otherwise `SiteConfig.language` (default `en`); the visitor choice is kept in localStorage

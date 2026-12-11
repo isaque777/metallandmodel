@@ -45,10 +45,10 @@ import { SocialLinksComponent } from './social-links.component';
   encapsulation: ViewEncapsulation.None,
   styles: [SITE_STYLES],
   template: `
-    <div class="ml-site" *ngIf="settings.state$ | async as state">
+    <div class="ml-site ml-page" *ngIf="settings.state$ | async as state">
       <a class="ml-skip" href="#ml-content">{{ 'common.skip' | mlT }}</a>
 
-      <header class="ml-topbar">
+      <header class="ml-topbar ml-header">
         <div class="ml-container ml-topbar__inner">
           <a class="ml-brand" routerLink="/home" [attr.aria-label]="state.name + ' – ' + ('common.home' | mlT)">
             <img

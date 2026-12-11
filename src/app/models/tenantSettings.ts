@@ -8,6 +8,11 @@ export type TenantMenuItemType = 'INTERNAL' | 'EXTERNAL' | 'DROPDOWN' | 'GROUP' 
 
 export type TenantHomeArea = 'MAIN' | 'SIDEBAR';
 
+/**
+ * Theme colors (hex), keyed by the 10 standard tokens published as `--ml-<key>` by every Metal Land site:
+ * background, surface, text, text-muted, heading, primary, on-primary, border, header-background, header-text.
+ * Older keys (primary-color, text-color, card-background-color...) may still be stored and are mapped on read.
+ */
 export type TenantThemeColors = Record<string, string>;
 
 export interface TenantMenuItem {

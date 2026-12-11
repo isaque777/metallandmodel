@@ -1,12 +1,14 @@
 import { DOCUMENT } from '@angular/common';
-import { Inject, Injectable } from '@angular/core';
+import { Inject, Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-import { TenantMenuItem, TenantSettings, TenantThemeColors } from '@isaque777/metallandmodel';
+import { TenantMenuItem, TenantSettings } from '@isaque777/metallandmodel';
 import { BehaviorSubject, Observable, forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, skip } from 'rxjs/operators';
 
-import { ResolvedSiteConfig, SITE_CONFIG, SiteNavItem, SiteThemeDefaults } from '../config';
+import { ResolvedSiteConfig, SITE_CONFIG, SiteNavItem } from '../config';
 import { hexToRgbTriplet, isExternalUrl, localized, socialIconFor } from '../util/text';
+import { THEME_KEYS, ThemeKey, resolveTheme, themeFromSiteDefaults } from '../util/theme';
+import { SiteAnalyticsService } from './site-analytics.service';
 import { SiteApiService, SiteTenantInfo } from './site-api.service';
 import { SiteI18nService } from './site-i18n.service';
 
@@ -34,30 +36,19 @@ export interface SiteState {
   settings: TenantSettings | null;
 }
 
-const DARK_DEFAULTS: SiteThemeDefaults = {
-  accent: '#c0392b',
-  onAccent: '#ffffff',
-  background: '#0d0d0f',
-  surface: '#16161a',
-  surfaceAlt: '#1e1e23',
-  text: '#c9c9d1',
-  heading: '#ffffff',
-  muted: '#8a8a95',
-  border: '#2a2a31',
-  headerBackground: '#09090b',
-};
-
-const LIGHT_DEFAULTS: SiteThemeDefaults = {
-  accent: '#a13232',
-  onAccent: '#ffffff',
-  background: '#f6f6f8',
-  surface: '#ffffff',
-  surfaceAlt: '#efeff3',
-  text: '#3a3a40',
-  heading: '#141417',
-  muted: '#6d6d78',
-  border: '#e2e2e8',
-  headerBackground: '#141417',
+/**
+ * Variables of the previous version, still set for one version so host-app CSS that reads them keeps working.
+ * @deprecated use the `--ml-<theme key>` variables.
+ */
+export const LEGACY_THEME_VARIABLES: Record<string, ThemeKey> = {
+  bg: 'background',
+  accent: 'primary',
+  'on-accent': 'on-primary',
+  muted: 'text-muted',
+  'header-bg': 'header-background',
+  'card-heading': 'heading',
+  'card-text': 'text',
+  'card-border': 'border',
 };
 
 /**
@@ -71,6 +62,7 @@ export class SiteSettingsService {
   private settings: TenantSettings | null = null;
   private tenant: SiteTenantInfo | null = null;
   private page: { title: string | null; description?: string | null } = { title: null };
+  private readonly analytics = inject(SiteAnalyticsService);
 
   readonly state$: Observable<SiteState>;
 
@@ -117,6 +109,8 @@ export class SiteSettingsService {
         this.applyIcon();
         // Re-apply the current page title with the site name from the dashboard.
         this.setPageTitle(this.page.title, this.page.description);
+        // Dashboard > Tenant > Configuration > Analytics id (browser only, loaded once).
+        this.analytics.start(tenant?.analyticsId);
       });
   }
 
@@ -231,49 +225,31 @@ export class SiteSettingsService {
 
   // ------------------------------------------------------------------ theme
 
+  /**
+   * Dashboard > Tenant > Preferences > Colors: the 10 theme keys (old keys are mapped on read, see util/theme.ts)
+   * become `--ml-<key>` and `--ml-<key>-rgb` on <html>; hover/focus/link/footer colors derive from them in SITE_STYLES.
+   */
   private applyTheme(settings: TenantSettings | null): void {
     const dark = this.config.colorScheme === 'dark';
-    const base: SiteThemeDefaults = { ...(dark ? DARK_DEFAULTS : LIGHT_DEFAULTS), ...(this.config.theme || {}) };
-    const own: TenantThemeColors = (dark ? settings?.darkTheme : settings?.lightTheme) || {};
-    const other: TenantThemeColors = (dark ? settings?.lightTheme : settings?.darkTheme) || {};
-
-    const accent = own['primary-color'] || other['primary-color'] || base.accent;
-    const text = own['text-color'] || base.text;
-    const heading = own['title-color'] || base.heading;
-    const border = own['input-border-color'] || base.border;
-    // Dashboard > Tenant > Preferences > Colors: page, header and card colors (older keys stay as fallbacks).
-    const surface =
-      own['card-background-color'] || (dark ? own['surface-color'] || own['soft-color'] : own['soft-color']) || base.surface;
-    const colors: Record<string, string | undefined> = {
-      accent,
-      'accent-hover': own['primary-color-hover'] || other['primary-color-hover'] || base.accentHover || accent,
-      'on-accent': own['text-color-for-labels'] || base.onAccent,
-      bg: own['background-color'] || (dark ? undefined : own['offwhite']) || base.background,
-      surface,
-      'surface-alt': base.surfaceAlt || surface,
-      text,
-      heading,
-      muted: base.muted,
-      border,
-      'header-bg': own['header-background-color'] || own['black'] || base.headerBackground || base.background,
-      'card-heading': own['card-title-color'] || heading,
-      'card-text': own['card-text-color'] || text,
-      'card-border': own['card-border-color'] || border,
-    };
+    const scheme = dark ? 'dark' : 'light';
+    const theme = resolveTheme(
+      dark ? settings?.darkTheme : settings?.lightTheme,
+      dark ? settings?.lightTheme : settings?.darkTheme,
+      scheme,
+      themeFromSiteDefaults(this.config.theme),
+    );
 
     const root = this.document.documentElement;
-    Object.keys(colors).forEach((key) => {
-      const value = colors[key];
-      if (!value) {
-        return;
-      }
-      root.style.setProperty(`--ml-${key}`, value);
+    const set = (name: string, value: string) => {
+      root.style.setProperty(`--ml-${name}`, value);
       const rgb = hexToRgbTriplet(value);
       if (rgb) {
-        root.style.setProperty(`--ml-${key}-rgb`, rgb);
+        root.style.setProperty(`--ml-${name}-rgb`, rgb);
       }
-    });
-    root.style.setProperty('color-scheme', dark ? 'dark' : 'light');
-    this.meta.updateTag({ name: 'theme-color', content: colors['header-bg'] || accent });
+    };
+    THEME_KEYS.forEach((key) => set(key, theme[key]));
+    Object.keys(LEGACY_THEME_VARIABLES).forEach((name) => set(name, theme[LEGACY_THEME_VARIABLES[name]]));
+    root.style.setProperty('color-scheme', scheme);
+    this.meta.updateTag({ name: 'theme-color', content: theme['header-background'] });
   }
 }

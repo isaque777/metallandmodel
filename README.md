@@ -168,7 +168,7 @@ Use `npm run watch` to rebuild on every change.
 
 ```bash
 npm login
-npm version minor --no-git-tag-version   # or patch / major
+npm version patch --no-git-tag-version   # or patch / major
 npm run publish:dist                     # builds and publishes ./dist (--access public)
 ```
 

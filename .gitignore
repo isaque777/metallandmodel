@@ -118,3 +118,6 @@ content
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Nx
+.nx/
